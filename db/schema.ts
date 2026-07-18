@@ -1,13 +1,13 @@
 import { sql } from 'drizzle-orm';
+import { relations } from 'drizzle-orm/_relations';
 import {
+  boolean,
   index,
   integer,
   json,
   pgTable,
   text,
   timestamp,
-  uniqueIndex,
-  varchar,
 } from 'drizzle-orm/pg-core';
 
 export const users = pgTable(
@@ -71,3 +71,66 @@ export const userAchievements = pgTable(
     index('unique_user_achievement_idx').on(table.userId, table.achievementId),
   ]
 );
+
+export const enrollments = pgTable('enrollments', {
+  id: text('id')
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  courseId: text('course_id')
+    .notNull()
+    .references(() => courses.id, { onDelete: 'cascade' }),
+  completed: boolean('completed').default(false).notNull(),
+  completedAt: timestamp('completed_at').defaultNow().notNull(),
+});
+
+export const courses = pgTable('courses', {
+  id: text('id')
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  title: text('title').notNull(),
+  description: text('description').notNull(),
+  thumbnail: text('thumbnail'),
+  duration: integer('duration').notNull(),
+  points: integer('points').default(100).notNull(),
+  createdAt: timestamp('created_at'),
+  updatedAt: timestamp('updated_at'),
+});
+
+export const lessons = pgTable('lessons', {
+  id: text('id')
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  title: text('title').notNull(),
+  content: text('content').notNull(),
+  videoUrl: text('video_url'),
+  order: integer('order').notNull(),
+  courseId: text('course_id')
+    .notNull()
+    .references(() => courses.id, { onDelete: 'cascade' }),
+
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const progress = pgTable('progress', {
+  id: text('id')
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  lessonId: text('lesson_id')
+    .notNull()
+    .references(() => lessons.id, { onDelete: 'cascade' }),
+  completed: boolean('completed').default(false).notNull(),
+  completedAt: timestamp('completed_at'),
+});
+
+// Set up the relationships between the tables: a user can have many achievements, enrollments
+// and progress records
+export const userRelations = relations(users, ({ many }) => ({
+  achievements: many(userAchievements),
+}));
