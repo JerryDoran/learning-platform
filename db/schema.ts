@@ -131,6 +131,67 @@ export const progress = pgTable('progress', {
 
 // Set up the relationships between the tables: a user can have many achievements, enrollments
 // and progress records
-export const userRelations = relations(users, ({ many }) => ({
+export const userRelation = relations(users, ({ many }) => ({
   achievements: many(userAchievements),
+  enrollments: many(enrollments),
+  progress: many(progress),
 }));
+
+// Progress table relations: links to one user and one lesson
+export const progressRelation = relations(progress, ({ one }) => ({
+  user: one(users, {
+    fields: [progress.userId],
+    references: [users.id],
+  }),
+  lesson: one(lessons, {
+    fields: [progress.lessonId],
+    references: [lessons.id],
+  }),
+}));
+
+// Lessons table relations: links to one course and many progress records
+export const lessonRelation = relations(lessons, ({ one, many }) => ({
+  course: one(courses, {
+    fields: [lessons.courseId],
+    references: [courses.id],
+  }),
+  progress: many(progress),
+}));
+
+// Enrollments table relations: links to one user and one course
+export const enrollmentRelation = relations(enrollments, ({ one }) => ({
+  user: one(users, {
+    fields: [enrollments.userId],
+    references: [users.id],
+  }),
+  course: one(courses, {
+    fields: [enrollments.courseId],
+    references: [courses.id],
+  }),
+}));
+
+// Courses table relations: links to many lessons and many enrollments
+export const courseRelation = relations(courses, ({ many }) => ({
+  lessons: many(lessons),
+  enrollments: many(enrollments),
+}));
+
+// Achievements table relations: links to many users
+export const achievementsRelation = relations(achievements, ({ many }) => ({
+  users: many(userAchievements),
+}));
+
+// UserAchievements table relations: links to one user and one achievement
+export const userAchievementsRelation = relations(
+  userAchievements,
+  ({ one }) => ({
+    user: one(users, {
+      fields: [userAchievements.userId],
+      references: [users.id],
+    }),
+    achievement: one(achievements, {
+      fields: [userAchievements.achievementId],
+      references: [achievements.id],
+    }),
+  })
+);
