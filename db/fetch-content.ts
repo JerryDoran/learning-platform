@@ -34,9 +34,9 @@ async function fetchChannelPlaylists() {
       'YOUTUBE_CHANNEL_ID is not defined in the environment variables.'
     );
   }
-  console.log(`Fetching videos from channel ID: ${CHANNEL_ID}`);
+  console.log(`Fetching playlists from channel ID: ${CHANNEL_ID}...`);
 
-  let allPlaylist: any[] = [];
+  let allPlaylists: any[] = [];
   let pageToken: string | undefined = undefined;
 
   do {
@@ -47,13 +47,13 @@ async function fetchChannelPlaylists() {
       pageToken: pageToken,
     });
     const playlists = response.data.items || [];
-    allPlaylist = [...allPlaylist, ...playlists];
+    allPlaylists = [...allPlaylists, ...playlists];
     pageToken = response.data.nextPageToken || undefined;
 
     console.log(`Fetched ${playlists.length} playlists.`);
   } while (pageToken);
 
-  return allPlaylist;
+  return allPlaylists;
 }
 
 // Fetch all videos from a specific playlist
@@ -75,10 +75,6 @@ async function fetchPlaylistVideos(playlistId: string, playlistTitle: string) {
     const videos = response.data.items || [];
     allVideos = [...allVideos, ...videos];
     pageToken = response.data.nextPageToken || undefined;
-
-    console.log(
-      `Fetched ${videos.length} videos from playlist ID: ${playlistId}`
-    );
   } while (pageToken);
 
   console.log(
@@ -89,7 +85,7 @@ async function fetchPlaylistVideos(playlistId: string, playlistTitle: string) {
 }
 
 // Seed courses into database
-async function seedCourses() {
+async function seedCoursesFromPlaylists() {
   console.log('Starting youtube content import...');
 
   // Fetch all playlists from the channel
@@ -110,5 +106,20 @@ async function seedCourses() {
   let coursesAdded = 0;
   let lessonsAdded = 0;
 
-  // Process each course playlist
+  // Process each playlist as a course
+  for (const playlist of coursePlaylists) {
+    const playlistId = playlist.id;
+    const snippet = playlist.snippet;
+  }
 }
+
+// Run the import script
+seedCoursesFromPlaylists()
+  .then(() => {
+    console.log('YouTube content import completed.');
+    process.exit(0);
+  })
+  .catch((error) => {
+    console.error('Error during YouTube content import:', error);
+    process.exit(1);
+  });
