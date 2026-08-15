@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { relations } from 'drizzle-orm/_relations';
+import { defineRelations } from 'drizzle-orm/relations';
 import {
   boolean,
   index,
@@ -129,69 +129,58 @@ export const progress = pgTable('progress', {
   completedAt: timestamp('completed_at'),
 });
 
-// Set up the relationships between the tables: a user can have many achievements, enrollments
-// and progress records
-export const userRelation = relations(users, ({ many }) => ({
-  achievements: many(userAchievements),
-  enrollments: many(enrollments),
-  progress: many(progress),
-}));
-
-// Progress table relations: links to one user and one lesson
-export const progressRelation = relations(progress, ({ one }) => ({
-  user: one(users, {
-    fields: [progress.userId],
-    references: [users.id],
-  }),
-  lesson: one(lessons, {
-    fields: [progress.lessonId],
-    references: [lessons.id],
-  }),
-}));
-
-// Lessons table relations: links to one course and many progress records
-export const lessonRelation = relations(lessons, ({ one, many }) => ({
-  course: one(courses, {
-    fields: [lessons.courseId],
-    references: [courses.id],
-  }),
-  progress: many(progress),
-}));
-
-// Enrollments table relations: links to one user and one course
-export const enrollmentRelation = relations(enrollments, ({ one }) => ({
-  user: one(users, {
-    fields: [enrollments.userId],
-    references: [users.id],
-  }),
-  course: one(courses, {
-    fields: [enrollments.courseId],
-    references: [courses.id],
-  }),
-}));
-
-// Courses table relations: links to many lessons and many enrollments
-export const courseRelation = relations(courses, ({ many }) => ({
-  lessons: many(lessons),
-  enrollments: many(enrollments),
-}));
-
-// Achievements table relations: links to many users
-export const achievementsRelation = relations(achievements, ({ many }) => ({
-  users: many(userAchievements),
-}));
-
-// UserAchievements table relations: links to one user and one achievement
-export const userAchievementsRelation = relations(
-  userAchievements,
-  ({ one }) => ({
-    user: one(users, {
-      fields: [userAchievements.userId],
-      references: [users.id],
-    }),
-    achievement: one(achievements, {
-      fields: [userAchievements.achievementId],
-      references: [achievements.id],
-    }),
+// Set up the relationships between the tables
+export const relations = defineRelations(
+  { users, achievements, userAchievements, enrollments, courses, lessons, progress },
+  (r) => ({
+    users: {
+      achievements: r.many.userAchievements(),
+      enrollments: r.many.enrollments(),
+      progress: r.many.progress(),
+    },
+    progress: {
+      user: r.one.users({
+        from: r.progress.userId,
+        to: r.users.id,
+      }),
+      lesson: r.one.lessons({
+        from: r.progress.lessonId,
+        to: r.lessons.id,
+      }),
+    },
+    lessons: {
+      course: r.one.courses({
+        from: r.lessons.courseId,
+        to: r.courses.id,
+      }),
+      progress: r.many.progress(),
+    },
+    enrollments: {
+      user: r.one.users({
+        from: r.enrollments.userId,
+        to: r.users.id,
+      }),
+      course: r.one.courses({
+        from: r.enrollments.courseId,
+        to: r.courses.id,
+      }),
+    },
+    courses: {
+      lessons: r.many.lessons(),
+      enrollments: r.many.enrollments(),
+    },
+    achievements: {
+      users: r.many.userAchievements(),
+    },
+    userAchievements: {
+      user: r.one.users({
+        from: r.userAchievements.userId,
+        to: r.users.id,
+      }),
+      achievement: r.one.achievements({
+        from: r.userAchievements.achievementId,
+        to: r.achievements.id,
+      }),
+    },
   })
 );

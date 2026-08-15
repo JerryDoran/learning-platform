@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as dotenv from 'dotenv';
 import { google } from 'googleapis';
+import { db } from '@/db/drizzle';
+import { courses, lessons } from './schema';
 dotenv.config({ path: '.env' });
 
 const youtube = google.youtube({
@@ -110,7 +112,74 @@ async function seedCoursesFromPlaylists() {
   for (const playlist of coursePlaylists) {
     const playlistId = playlist.id;
     const snippet = playlist.snippet;
+    const contentDetails = playlist.contentDetails;
+    const title = snippet.title || 'Untitled Course';
+    const description =
+      snippet.description ||
+      `Complete ${title} course for beginners.  Learn ${title.toLowerCase()} with practical coding examples and hands on exercises.`;
+    const videoCount = contentDetails.itemCount || 0;
+    const thumbnail =
+      snippet.thumbnails?.high?.url || snippet.thumbnails?.default?.url || null;
+    const duration = calculateEstimatedTotalDuration(videoCount);
+    const points = calculateCoursePoints('beginner', videoCount);
+
+    console.log(`📖 Processing course: ${title}`);
+
+    // Check if the course already exists in the database
+    const existingCourse = await db.query.courses.findFirst({
+      where: { title },
+    });
+
+    if (existingCourse) {
+      console.log(`⚠️ Course "${title}" already exists. Skipping...`);
+      continue;
+    }
+
+    // Insert the course into the database
+    const [course] = await db
+      .insert(courses)
+      .values({
+        title: title,
+        description: description,
+        thumbnail: thumbnail,
+        duration: duration,
+        points: points,
+      })
+      .returning();
+
+    coursesAdded++;
+
+    console.log(`✅ Added course: ${title}`);
+
+    // Fetch videos from the playlist and add them as lessons
+    const videos = await fetchPlaylistVideos(playlistId, title);
+
+    // Insert lessons into the database
+    if (videos.length > 0) {
+      const lessonValues = videos.map((video, index) => {
+        const videoSnippet = video.snippet;
+        const videoId = video.contentDetails?.videoId;
+
+        return {
+          title: videoSnippet.title || `Lesson ${index + 1}`,
+          content:
+            videoSnippet.description ||
+            `Watch this video to learn ${title.toLowerCase()}. Complete tutorial with practical coding examples and hands on exercises.`,
+          videoUrl: `https://www.youtube.com/watch?v=${videoId}`,
+          order: index + 1,
+          courseId: course.id,
+        };
+      });
+
+      await db.insert(lessons).values(lessonValues);
+      lessonsAdded += videos.length;
+    }
+    console.log(`✅ Added ${videos.length} lessons\n`);
   }
+
+  console.log('✨ Import complete');
+  console.log(`📚 Courses added: ${coursesAdded}`);
+  console.log(`📝 Lessons added: ${lessonsAdded}`);
 }
 
 // Run the import script
